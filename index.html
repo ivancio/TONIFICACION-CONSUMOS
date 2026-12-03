@@ -1471,7 +1471,7 @@
                 }
             }
             // Nombre base y cara: «TRAVERTINO NAVONA BAMBOO_A_» → base «TRAVERTINO NAVONA BAMBOO», cara «A»
-            const t = (out.title || out.name || '').toUpperCase().replace(/[_ ]+(CMYK|RGB)([_ ]*\d*)?[_ ]*$/, '').replace(/[_ ]+\d{3,}[_ ]*$/, '').replace(/_+$/, '').trim();
+            const t = (out.title || out.name || '').toUpperCase().replace(/[_.,:;|\s]+$/, '').replace(/[_ ]+(CMYK|RGB)([_ ]*\d*)?[_ ]*$/, '').replace(/[_ ]+\d{3,}[_ ]*$/, '').replace(/_+$/, '').trim();
             const fm = t.match(/^(.*?)[_ ]+([A-Z]\d?)$/);
             out.base = (fm ? fm[1] : t).replace(/_/g, ' ').replace(/\s+/g, ' ').trim(); out.face = fm ? fm[2] : '';
             const sg = Object.values(out.inks).reduce((a, v) => a + v[0], 0), sc = Object.values(out.inks).reduce((a, v) => a + v[1], 0);
@@ -1508,7 +1508,11 @@
             const toks = String(base).toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(t => t.length > 1);
             if (!toks.length) return '';
             const fits = (a, b) => a.startsWith(b) || b.startsWith(a);
-            const cands = UNDORA_CODES.filter(([, n]) => !parseModel(n).caraM).map(([c, n]) => [c, parseModel(n).model, parseModel(n).model.replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(t => t.length > 1)]);
+            const res = kjMatchIn(toks, fits, false); if (res) return res;
+            return kjMatchIn(toks, fits, true);   // modelos que solo están como cara M en el listado
+        }
+        function kjMatchIn(toks, fits, withM) {
+            const cands = UNDORA_CODES.filter(([, n]) => withM || !parseModel(n).caraM).map(([c, n]) => [c, parseModel(n).model, parseModel(n).model.replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(t => t.length > 1)]);
             const pick = hits => new Set(hits.map(h => h[1])).size === 1 ? hits[0][0] : '';
             const exact = cands.filter(([, , mt]) => mt.length === toks.length && mt.every(t => toks.some(o => fits(o, t))) && toks.every(o => mt.some(t => fits(o, t))));
             if (exact.length) return pick(exact);
