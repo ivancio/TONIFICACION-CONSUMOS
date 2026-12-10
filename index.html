@@ -421,6 +421,16 @@
         .kj-row .kj-warn { color: #b91c1c; font-weight: 700; }
         .kj-bar { height: 8px; border-radius: 99px; background: var(--border-color); overflow: hidden; margin: 8px 0 4px; }
         .kj-bar span { display: block; height: 100%; background: #7c3aed; width: 0; transition: width .3s; }
+        .dm-box { margin-top: 14px; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg); }
+        .dm-box summary { cursor: pointer; font-weight: 800; }
+        .dm-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+        .dm-bar select { width: auto; }
+        .dm-t { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .dm-t th, .dm-t td { padding: 6px 8px; border-bottom: 1px solid var(--border-color); text-align: right; }
+        .dm-t th:first-child, .dm-t td:first-child { text-align: left; }
+        .dm-t tfoot td { font-weight: 800; }
+        .dm-t td small { color: var(--muted); }
+        .dm-wrap { overflow-x: auto; }
         .kc-oldbox { margin: 10px 0; padding: 8px 12px; border: 1px dashed var(--border-color); border-radius: 10px; color: var(--muted); }
         .kc-oldbox summary { cursor: pointer; font-weight: 800; }
         .kc-old { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border-color); font-size: 0.85rem; text-decoration: none; }
@@ -729,6 +739,16 @@
                         <small class="pl-hint" style="margin:0">Se crean desde el Planning semanal</small></div>
                     <div id="encList"></div>
                 </div>
+                <details class="dm-box" id="dmBox" ontoggle="if (this.open) renderDesignByModel()">
+                    <summary>📊 Planchas usadas por modelo</summary>
+                    <div class="dm-bar">
+                        <select id="dmPeriod" onchange="renderDesignByModel()" aria-label="Periodo">
+                            <option value="month">Este mes</option><option value="prev">Mes pasado</option><option value="year">Este año</option><option value="all">Todo</option>
+                        </select>
+                        <button type="button" class="btn btn-secondary btn-small" onclick="exportDesignByModel()">📥 Parte en Excel</button>
+                    </div>
+                    <div id="dmTable"></div>
+                </details>
                 <button type="button" class="link-btn" style="margin-top:10px" onclick="exportAllHistory()">📥 Descargar todas las pruebas en Excel</button>
             </section>
 
@@ -3179,6 +3199,57 @@
         }
 
         // Histórico completo: una fila por sesión, de todos los perfiles, pedidos abiertos y cerrados
+        // ---- Parte de planchas de diseño por modelo ----
+        function designTestRows() {
+            const rows = [];
+            Object.entries(DECORATORS).forEach(([dec, prefix]) => {
+                const who = displayDecorator(dec), head = { sap: localStorage.getItem(prefix + 'sap') || '', graphic: localStorage.getItem(prefix + 'graphic') || '' };
+                readHistory(prefix).forEach(x => rows.push({ x, who, h: head }));
+                readArchive(prefix).forEach(a => (a.history || []).forEach(x => rows.push({ x, who, h: { sap: a.sap || '', graphic: a.graphic || '' } })));
+            });
+            return rows;
+        }
+        function dmRange(v) {
+            const d = new Date(), y = d.getFullYear(), m = d.getMonth(), pad = n => String(n).padStart(2, '0');
+            const ym = (Y, M) => `${Y}-${pad(M + 1)}`;
+            if (v === 'month') return [ym(y, m) + '-01', ym(y, m) + '-31', 'este mes'];
+            if (v === 'prev') { const p = new Date(y, m - 1, 1); return [ym(p.getFullYear(), p.getMonth()) + '-01', ym(p.getFullYear(), p.getMonth()) + '-31', 'el mes pasado']; }
+            if (v === 'year') return [y + '-01-01', y + '-12-31', 'este año'];
+            return ['0000-00-00', '9999-99-99', 'todo'];
+        }
+        function designByModel() {
+            const [from, to] = dmRange($('dmPeriod').value), map = new Map();
+            designTestRows().forEach(({ x, who, h }) => {
+                if (!x.date || x.date < from || x.date > to) return;
+                const sap = x.sap || h.sap, name = x.graphic || h.graphic || CODE_BY_SAP.get(sap) || '', m = parseModel(CODE_BY_SAP.get(sap) || name);
+                const key = (m.model || name || sap || '—') + (m.caraM ? ' · CARA M' : '');
+                const g = map.get(key) || { model: m.model || name || '—', caraM: m.caraM, saps: new Set(), tests: 0, ok: 0, nok: 0, hours: 0, who: new Set(), first: x.date, last: x.date };
+                if (sap) g.saps.add(sap);
+                g.tests++; g.ok += Number(x.ok) || 0; g.nok += Number(x.nok) || 0; g.hours += Number(x.hours) || 0; g.who.add(who);
+                if (x.date < g.first) g.first = x.date; if (x.date > g.last) g.last = x.date;
+                map.set(key, g);
+            });
+            return [...map.values()].sort((a, b) => (b.ok + b.nok) - (a.ok + a.nok) || a.model.localeCompare(b.model));
+        }
+        function renderDesignByModel() {
+            const list = designByModel(), e = escapeHtml, lbl = dmRange($('dmPeriod').value)[2];
+            if (!list.length) { $('dmTable').innerHTML = `<p class="pl-hint">No hay planchas de prueba apuntadas en ${lbl}.</p>`; return; }
+            const t = list.reduce((a, g) => ({ ok: a.ok + g.ok, nok: a.nok + g.nok, hours: a.hours + g.hours, tests: a.tests + g.tests }), { ok: 0, nok: 0, hours: 0, tests: 0 });
+            $('dmTable').innerHTML = `<div class="dm-wrap"><table class="dm-t"><thead><tr><th>Modelo</th><th>Pruebas</th><th>OK</th><th>No OK</th><th>Total planchas</th><th>Horas</th></tr></thead><tbody>` +
+                list.map(g => `<tr><td><b>${e(g.model)}</b>${g.caraM ? ' <span class="pl-m">Cara M</span>' : ''}<br><small>${[...g.saps].map(e).join(', ')} · ${[...g.who].map(e).join(', ')}</small></td><td>${g.tests}</td><td>${g.ok}</td><td>${g.nok}</td><td><b>${g.ok + g.nok}</b></td><td>${nf(g.hours, 1)}</td></tr>`).join('') +
+                `</tbody><tfoot><tr><td>Total (${list.length} modelos)</td><td>${t.tests}</td><td>${t.ok}</td><td>${t.nok}</td><td>${t.ok + t.nok}</td><td>${nf(t.hours, 1)}</td></tr></tfoot></table></div>`;
+        }
+        function exportDesignByModel() {
+            const list = designByModel(), lbl = dmRange($('dmPeriod').value)[2];
+            if (!list.length) { toast('No hay planchas de prueba en ese periodo', true); return; }
+            const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const header = ['Modelo', 'Cara M', 'Código SAP', 'Pruebas', 'Planchas OK', 'Planchas No OK', 'Total planchas', 'Horas', 'Técnicos', 'Primera prueba', 'Última prueba'];
+            const lines = list.map(g => [g.model, g.caraM ? 'Sí' : '', [...g.saps].join(', '), g.tests, g.ok, g.nok, g.ok + g.nok, g.hours.toFixed(2).replace('.', ','), [...g.who].join(', '), formatDate(g.first), formatDate(g.last)].map(q).join(';'));
+            const t = list.reduce((a, g) => ({ ok: a.ok + g.ok, nok: a.nok + g.nok, hours: a.hours + g.hours, tests: a.tests + g.tests }), { ok: 0, nok: 0, hours: 0, tests: 0 });
+            lines.push(['TOTAL', '', '', t.tests, t.ok, t.nok, t.ok + t.nok, t.hours.toFixed(2).replace('.', ','), '', '', ''].map(q).join(';'));
+            downloadFile(`Planchas_diseno_por_modelo_${lbl.replace(/ /g, '_')}_${todayLocal()}.csv`, '\uFEFF' + header.map(q).join(';') + '\n' + lines.join('\n'), 'text/csv;charset=utf-8');
+            toast(`Parte descargado: ${list.length} modelos`);
+        }
         function exportAllHistory() {
             const optText = (id, v) => { const o = [...$(id).options].find(o => o.value === v || o.text === v); return o && o.value ? o.text : (v || ''); };
             const rows = [];
