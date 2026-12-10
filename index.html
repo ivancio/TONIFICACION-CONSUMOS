@@ -421,6 +421,17 @@
         .kj-row .kj-warn { color: #b91c1c; font-weight: 700; }
         .kj-bar { height: 8px; border-radius: 99px; background: var(--border-color); overflow: hidden; margin: 8px 0 4px; }
         .kj-bar span { display: block; height: 100%; background: #7c3aed; width: 0; transition: width .3s; }
+        .ds-empty { margin: 0 0 8px; padding: 12px 14px; border: 1.5px dashed var(--border-color); border-radius: 12px; color: var(--muted); font-weight: 700; }
+        .ds-cur { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; margin-bottom: 10px; border-radius: 12px; background: #ede9fe; border: 1.5px solid #a78bfa; color: #3b0764; }
+        .ds-cur b { font-size: 1.15rem; } .ds-cur small { color: #5b21b6; } .ds-cur-k { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #6d28d9; }
+        .ds-fold { margin: 8px 0; } .ds-fold > summary { cursor: pointer; font-weight: 700; color: var(--muted); padding: 6px 0; }
+        .ds-actions { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 12px 0 6px; }
+        .ds-actions .btn { width: 100%; } .ds-fin { font-weight: 800; }
+        .ds-row { display: grid; grid-template-columns: 1fr auto 28px; gap: 10px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--border-color); }
+        .ds-row small { color: var(--muted); } .ds-n .ok { color: #15803d; font-weight: 800; } .ds-n .nok { color: #b91c1c; font-weight: 800; margin-left: 6px; }
+        .ds-del { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 1rem; }
+        .ds-tot { font-weight: 800; border-bottom: 0; }
+        .ds-fin-tag { font-size: .7rem; font-weight: 800; color: #15803d; }
         .dm-box { margin-top: 14px; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--card-bg); }
         .dm-box summary { cursor: pointer; font-weight: 800; }
         .dm-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
@@ -817,9 +828,70 @@
                 </table>
             </div>
 
+            <div class="no-print ds">
+                <h2 class="step-title"><span class="step-n">1</span> Gráfica</h2>
+                <div id="dsCurrent"></div>
+                <div class="today-jobs" id="todayJobs"></div>
+                <details class="ds-fold" id="dsOther"><summary>✏️ Otra gráfica que no está en el planning</summary>
+                <div class="form-row">
+                    <div class="form-group" style="flex:3">
+                        <label for="graphicName">Nombre de Gráfica</label>
+                        <input type="text" id="graphicName" list="codesName" placeholder="Escribe para buscar en el listado Undora...">
+                    </div>
+                    <div class="form-group" style="flex:1.2">
+                        <label for="sapField">SAP</label>
+                        <input type="text" id="sapField" inputmode="numeric" placeholder="Código">
+                    </div>
+                </div>
+                </details>
+
+                <h2 class="step-title"><span class="step-n">2</span> Planchas gastadas</h2>
+                <div class="form-group">
+                    <label for="countNok">Cantidad Planchas No OK</label>
+                    <div class="counter-container">
+                        <button type="button" class="btn-counter" onclick="adjustCount('nok', -1)" aria-label="Restar No OK">−</button>
+                        <input type="number" inputmode="numeric" min="0" id="countNok" class="counter-display" value="0" oninput="setCount('nok', this.value)">
+                        <button type="button" class="btn-counter" onclick="adjustCount('nok', 1)" aria-label="Sumar No OK">+</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="countOk">Cantidad Planchas OK</label>
+                    <div class="counter-container">
+                        <button type="button" class="btn-counter" onclick="adjustCount('ok', -1)" aria-label="Restar OK">−</button>
+                        <input type="number" inputmode="numeric" min="0" id="countOk" class="counter-display" value="0" oninput="setCount('ok', this.value)">
+                        <button type="button" class="btn-counter" onclick="adjustCount('ok', 1)" aria-label="Sumar OK">+</button>
+                    </div>
+                </div>
+
+                <div class="ds-actions">
+                    <button type="button" class="btn btn-save" onclick="dsSave()">💾 Apuntar planchas</button>
+                    <button type="button" class="btn btn-secondary ds-fin" onclick="dsFinish()">✅ Gráfica terminada</button>
+                </div>
+                <details class="ds-fold"><summary>💬 Comentario · 📅 otra fecha</summary>
+                    <div class="date-line" style="margin-top:8px">📅 <b id="dateLabel">Hoy</b> <button type="button" class="link-btn" id="dateToggle" onclick="toggleDateField(true)">cambiar fecha</button></div>
+                <div class="form-group" id="dateGroup" hidden>
+                    <label for="dateField">Fecha de Sesión</label>
+                    <input type="date" id="dateField">
+                </div>
+
+                <details class="form-group comments-box" id="commentsBox">
+                    <summary>💬 Añadir comentario</summary>
+                    <textarea id="comments" maxlength="500" placeholder="Incidencias, observaciones del turno..." style="margin-top:8px"></textarea>
+                </details>
+
+                </details>
+
+                <section class="hist-block">
+                    <h2 class="step-title">📋 Apuntado hoy</h2>
+                    <div id="dsToday"></div>
+                </section>
+            </div>
+
+            <!-- Lo de antes (pedido, turno, estatus) queda escondido: se rellena solo -->
+            <div hidden>
             <div class="no-print">
                 <h2 class="step-title"><span class="step-n">1</span> Modelo</h2>
-                <div class="today-jobs" id="todayJobs"></div>
                 <div class="order-summary" id="orderSummary"></div>
                 <div class="order-edit" id="orderEdit">
                 <div class="form-row order-fields">
@@ -863,16 +935,6 @@
                         </select>
                     </div>
                 </div>
-                <div class="form-row">
-                    <div class="form-group" style="flex:3">
-                        <label for="graphicName">Nombre de Gráfica</label>
-                        <input type="text" id="graphicName" list="codesName" placeholder="Escribe para buscar en el listado Undora...">
-                    </div>
-                    <div class="form-group" style="flex:1.2">
-                        <label for="sapField">SAP</label>
-                        <input type="text" id="sapField" inputmode="numeric" placeholder="Código">
-                    </div>
-                </div>
                 <button type="button" class="btn btn-secondary btn-small" id="orderDone" onclick="setOrderEditing(false)">✓ Listo</button>
                 </div>
 
@@ -882,12 +944,6 @@
                 </div>
 
                 <h2 class="step-title"><span class="step-n">2</span> Turno</h2>
-                <div class="date-line">📅 <b id="dateLabel">Hoy</b> <button type="button" class="link-btn" id="dateToggle" onclick="toggleDateField(true)">cambiar fecha</button></div>
-                <div class="form-group" id="dateGroup" hidden>
-                    <label for="dateField">Fecha de Sesión</label>
-                    <input type="date" id="dateField">
-                </div>
-
                 <div class="shift-picker">
                     <button type="button" class="shift-btn" data-from="06:00" data-to="14:00" onclick="setShift(this)">☀️ Mañana<small>06:00 – 14:00</small></button>
                     <button type="button" class="shift-btn" data-from="14:00" data-to="22:00" onclick="setShift(this)">🌇 Tarde<small>14:00 – 22:00</small></button>
@@ -916,24 +972,6 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="countNok">Cantidad Planchas No OK</label>
-                    <div class="counter-container">
-                        <button type="button" class="btn-counter" onclick="adjustCount('nok', -1)" aria-label="Restar No OK">−</button>
-                        <input type="number" inputmode="numeric" min="0" id="countNok" class="counter-display" value="0" oninput="setCount('nok', this.value)">
-                        <button type="button" class="btn-counter" onclick="adjustCount('nok', 1)" aria-label="Sumar No OK">+</button>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label for="countOk">Cantidad Planchas OK</label>
-                    <div class="counter-container">
-                        <button type="button" class="btn-counter" onclick="adjustCount('ok', -1)" aria-label="Restar OK">−</button>
-                        <input type="number" inputmode="numeric" min="0" id="countOk" class="counter-display" value="0" oninput="setCount('ok', this.value)">
-                        <button type="button" class="btn-counter" onclick="adjustCount('ok', 1)" aria-label="Sumar OK">+</button>
-                    </div>
-                </div>
-
-                <div class="form-group">
                     <label>Estatus</label>
                     <div class="shift-picker" style="margin:0">
                         <button type="button" class="shift-btn status-btn" data-status="Pendiente" onclick="setStatus('Pendiente')">⏳ Pendiente<small>sigue en curso</small></button>
@@ -945,13 +983,8 @@
                     </select>
                 </div>
 
-                <details class="form-group comments-box" id="commentsBox">
-                    <summary>💬 Añadir comentario</summary>
-                    <textarea id="comments" maxlength="500" placeholder="Incidencias, observaciones del turno..." style="margin-top:8px"></textarea>
-                </details>
-
                 <div class="save-container">
-                    <button type="button" id="saveBtn" class="btn btn-save" onclick="saveSession()">💾 GUARDAR REGISTRO DE HOY</button>
+                    <button type="button" id="saveBtn" class="btn btn-save" onclick="saveSession()">Guardar</button>
                 </div>
             </div>
 
@@ -966,12 +999,15 @@
                 </div>
             </section>
 
-            <div id="fullReport"></div>
+
+            </div>
 
             <section class="hist-block no-print">
-                <h2 class="step-title">🗂 Pedidos anteriores <small id="archiveCount"></small></h2>
+                <details class="ds-fold"><summary>🗂 Gráficas terminadas <small id="archiveCount"></small></summary>
                 <div id="archiveContainer"></div>
+            </details>
             </section>
+            <div id="fullReport"></div>
         </div>
 
         <div id="summaryView">
@@ -1964,12 +2000,6 @@
         }
         function pickEncargo(id) {
             const x = readEnc().items.find(i => i.id === id); if (!x) return;
-            const curSap = $('sapField').value.trim(), curGraphic = $('graphicName').value.trim();
-            const same = (x.sap && x.sap === curSap) || (!curSap && !curGraphic);
-            if (!same && historyData.length) {
-                openChecklist(`Para empezar con «${parseModel(x.deco || CODE_BY_SAP.get(x.sap) || '').model}» primero hay que cerrar el pedido de «${curGraphic || curSap}».`, () => pickEncargo(id));
-                return;
-            }
             if (!(x.techs || []).length) {
                 const t = readEnc(), y = t.items.find(i => i.id === id);
                 if (y) { y.techs = [currentDecorator]; y.takenAt = new Date().toISOString(); writeEnc(t); renderEncargos(); setTimeout(() => toast('✋ Te la quedas: ' + (parseModel(x.deco || CODE_BY_SAP.get(x.sap) || '').model || x.sap)), 1600); }
@@ -1981,9 +2011,9 @@
             if (x.substrate) $('substrate').value = x.substrate;
             if (x.material) $('material').value = x.material;
             if (!$('technician').value.trim()) $('technician').value = displayDecorator(currentDecorator);
-            orderEditing = false; saveHeaderDraft(); renderTodayJobs();
-            toast('Listo para tonificar: ' + (parseModel($('graphicName').value).model || x.sap));
-            $('countOk').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            orderEditing = false; saveHeaderDraft(); renderTodayJobs(); dsRender();
+            toast('Listo: ' + (parseModel($('graphicName').value).model || x.sap));
+            $('countNok').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
         // Soltar una gráfica cogida: vuelve a la lista de libres
         function releaseEncargo(id) {
@@ -2766,6 +2796,9 @@
                 if (CODE_BY_SAP.has(sap) && !$('graphicName').value.trim()) { $('graphicName').value = shortName(CODE_BY_SAP.get(sap)); $('graphicName').dispatchEvent(new Event('change')); }
                 saveHeaderDraft(); renderTodayJobs();
             });
+            // «Otra gráfica»: escribir el nombre o el SAP cambia de gráfica entera
+            $('graphicName').addEventListener('input', () => { const code = CODE_BY_NAME.get($('graphicName').value.trim().toUpperCase()); if (code) { $('sapField').value = code; saveHeaderDraft(); } dsRender(); });
+            $('sapField').addEventListener('input', () => { const sap = $('sapField').value.trim(); if (CODE_BY_SAP.has(sap)) { $('graphicName').value = shortName(CODE_BY_SAP.get(sap)); $('graphicName').dispatchEvent(new Event('change')); } dsRender(); });
             initSync();
             ['timeFrom', 'timeTo'].forEach(id => $(id).addEventListener('input', () => { highlightShift(); updateHoursPreview(); checkKerajetAlert(); }));
             // Guardar la cabecera del pedido al escribir (no se pierde si se cierra la app)
@@ -2858,6 +2891,7 @@
             renderHistory();
             renderArchive();
             checkKerajetAlert();
+            dsRender();
             window.scrollTo(0, 0);
         }
 
@@ -2981,6 +3015,90 @@
             const f = $('timeFrom').value, t = $('timeTo').value;
             if (currentDecorator && f && t) total += calculateHours(f, t);
             $('kerajetAlert').style.display = (total >= KERAJET_HOURS && status === 'Pendiente') ? 'block' : 'none';
+        }
+
+        // ---------- Diseño sencillo: coger gráfica, apuntar planchas, terminar ----------
+        const dsName = (sap, g) => parseModel(CODE_BY_SAP.get(sap) || g || '').model || g || sap || '';
+        const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+        function dsRender() {
+            if (!currentDecorator || !$('dsCurrent')) return;
+            const e = escapeHtml, sap = $('sapField').value.trim(), g = $('graphicName').value.trim();
+            if (!sap && !g) {
+                $('dsCurrent').innerHTML = '<p class="ds-empty">👇 Elige abajo la gráfica que vas a hacer.</p>';
+            } else {
+                const open = historyData.filter(x => (x.sap || sap) === sap && (sap || x.graphic === g));
+                const ok = open.reduce((a, x) => a + (Number(x.ok) || 0), 0), nok = open.reduce((a, x) => a + (Number(x.nok) || 0), 0);
+                const m = parseModel(CODE_BY_SAP.get(sap) || g), sub = $('substrate').selectedIndex > 0 ? $('substrate').selectedOptions[0].text : '';
+                $('dsCurrent').innerHTML = `<div class="ds-cur"><span class="ds-cur-k">Estás con</span>
+                    <b>${e(m.model || g || sap)}</b>${m.caraM ? ' <span class="pl-m">Cara M</span>' : ''}
+                    <small>${sap ? 'SAP ' + e(sap) : ''}${sub ? ' · ' + e(sub) : ''}${ok + nok ? ` · llevas <b>${ok + nok}</b> planchas (${ok} OK · ${nok} No OK)` : ''}</small></div>`;
+            }
+            // Apuntado hoy (abierto + terminado hoy)
+            const today = todayLocal(), arch = readArchive(DECORATORS[currentDecorator]);
+            const rows = [...historyData.map((x, i) => ({ x, i })), ...arch.flatMap(a => (a.history || []).map(x => ({ x: { ...x, sap: x.sap || a.sap, graphic: x.graphic || a.graphic }, i: -1 })))]
+                .filter(r => r.x.date === today).sort((a, b) => String(b.x.timeTo || '').localeCompare(String(a.x.timeTo || '')));
+            if (!rows.length) { $('dsToday').innerHTML = '<p class="pl-hint">Todavía no has apuntado nada hoy.</p>'; return; }
+            const tOk = rows.reduce((a, r) => a + (Number(r.x.ok) || 0), 0), tNok = rows.reduce((a, r) => a + (Number(r.x.nok) || 0), 0);
+            $('dsToday').innerHTML = rows.map(({ x, i }) => `<div class="ds-row"><span><b>${e(dsName(x.sap, x.graphic))}</b>${x.status === 'Fin' ? ' <span class="ds-fin-tag">✅ terminada</span>' : ''}<br><small>${e(x.timeTo || '')}${x.comment ? ' · ' + e(x.comment) : ''}</small></span>
+                <span class="ds-n"><span class="ok">✓ ${Number(x.ok) || 0}</span> <span class="nok">✗ ${Number(x.nok) || 0}</span></span>
+                ${i >= 0 ? `<button type="button" class="ds-del" title="Borrar este apunte" aria-label="Borrar este apunte" onclick="dsDelete(${i})">✕</button>` : '<span class="ds-del"></span>'}</div>`).join('') +
+                `<div class="ds-row ds-tot"><span>Total hoy</span><span class="ds-n"><span class="ok">✓ ${tOk}</span> <span class="nok">✗ ${tNok}</span></span><span class="ds-del"></span></div>`;
+        }
+        function dsEntry(fin) {
+            const t = nowHM();
+            return { id: crypto.randomUUID(), updatedAt: new Date().toISOString(), date: $('dateField').value || todayLocal(),
+                timeFrom: t, timeTo: t, hours: 0, status: fin ? 'Fin' : 'Pendiente', ok: counts.ok, nok: counts.nok,
+                comment: $('comments').value.trim(), sap: $('sapField').value.trim(), graphic: $('graphicName').value.trim() };
+        }
+        function dsNeedGraphic() {
+            if ($('sapField').value.trim() || $('graphicName').value.trim()) return false;
+            toast('Primero elige la gráfica', true); $('dsCurrent').scrollIntoView({ behavior: 'smooth', block: 'center' }); return true;
+        }
+        function dsAfter(msg) {
+            counts = { ok: 0, nok: 0 }; $('countOk').value = 0; $('countNok').value = 0; $('comments').value = '';
+            $('dateField').value = todayLocal(); toggleDateField(false);
+            renderHistory(); renderArchive(); renderTodayJobs(); dsRender(); toast(msg);
+        }
+        function dsSave() {
+            if (dsNeedGraphic()) return;
+            if (!counts.ok && !counts.nok) { toast('Pon cuántas planchas has gastado', true); return; }
+            if (!$('technician').value.trim()) $('technician').value = displayDecorator(currentDecorator);
+            saveHeaderDraft();
+            historyData.push(dsEntry(false)); persistHistory();
+            dsAfter(`💾 Apuntado: ${counts.ok + counts.nok} planchas de ${dsName($('sapField').value.trim(), $('graphicName').value.trim())}`);
+        }
+        // Terminar: lo apuntado de esta gráfica pasa a «Gráficas terminadas» y el encargo queda hecho en el planning
+        function dsFinish() {
+            if (dsNeedGraphic()) return;
+            const sap = $('sapField').value.trim(), g = $('graphicName').value.trim(), name = dsName(sap, g);
+            const mine = x => sap ? (x.sap || sap) === sap : x.graphic === g;
+            if (!historyData.some(mine) && !counts.ok && !counts.nok) { toast('No hay planchas apuntadas de esta gráfica', true); return; }
+            if (!confirm(`¿Dar por terminada «${name}»?`)) return;
+            if (!$('technician').value.trim()) $('technician').value = displayDecorator(currentDecorator);
+            if (counts.ok || counts.nok) historyData.push(dsEntry(true));
+            const done = historyData.filter(mine);
+            if (!done.some(x => x.status === 'Fin')) done[done.length - 1] = { ...done[done.length - 1], status: 'Fin', updatedAt: new Date().toISOString() };
+            if (sap) completeEncargosFor(sap);
+            const prefix = DECORATORS[currentDecorator], archive = readArchive(prefix);
+            const deleted = JSON.parse(localStorage.getItem('deleted_records') || '{}');
+            done.forEach(x => { deleted[x.id] = new Date().toISOString(); });
+            localStorage.setItem('deleted_records', JSON.stringify(deleted));
+            const sel = $('substrate');
+            archive.unshift({ closedAt: new Date().toISOString(), order: $('orderNumber').value.trim(), tech: $('technician').value.trim() || displayDecorator(currentDecorator),
+                substrate: sel.selectedIndex > 0 ? sel.options[sel.selectedIndex].text : '', material: $('material').value ? $('material').selectedOptions[0].textContent : '',
+                graphic: g, sap, checks: sap ? { ...encChecksFor(sap), at: new Date().toISOString() } : null, history: done });
+            localStorage.setItem(getStorageKey('archive'), JSON.stringify(archive));
+            historyData = historyData.filter(x => !mine(x)); persistHistory();
+            ['order', 'substrate', 'material', 'graphic', 'sap'].forEach(k => localStorage.removeItem(getStorageKey(k)));
+            $('orderNumber').value = ''; $('substrate').selectedIndex = 0; $('material').value = ''; $('graphicName').value = ''; $('sapField').value = '';
+            dsAfter(`✅ ${name} terminada`);
+        }
+        function dsDelete(i) {
+            const x = historyData[i]; if (!x) return;
+            if (!confirm(`¿Borrar el apunte de ${dsName(x.sap, x.graphic)} (${x.ok} OK · ${x.nok} No OK)?`)) return;
+            const deleted = JSON.parse(localStorage.getItem('deleted_records') || '{}'); deleted[x.id] = new Date().toISOString();
+            localStorage.setItem('deleted_records', JSON.stringify(deleted));
+            historyData.splice(i, 1); persistHistory(); renderHistory(); dsRender(); toast('Apunte borrado');
         }
 
         // ---------- Guardar / editar ----------
